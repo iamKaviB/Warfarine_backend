@@ -34,6 +34,7 @@ public class DoctorProfile {
     private AppUser user;
 
     // List of patient records
+    @JsonIgnore
     @OneToMany(mappedBy = "doctorProfile", cascade = CascadeType.ALL)
     private List<PatientRecord> patientRecords = new ArrayList<>();
 

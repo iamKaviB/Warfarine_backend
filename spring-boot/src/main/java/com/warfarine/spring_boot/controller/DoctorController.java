@@ -2,7 +2,6 @@ package com.warfarine.spring_boot.controller;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -23,7 +22,6 @@ import com.warfarine.spring_boot.repo.PatientProfileRepository;
 import com.warfarine.spring_boot.repo.PatientRecordRepository;
 import com.warfarine.spring_boot.repo.UserRepository;
 
-
 @CrossOrigin("*")
 @RestController
 @RequestMapping("/doctor")
@@ -35,8 +33,10 @@ public class DoctorController {
     private final DoctorProfileRepository doctorRepo;
     private final BCryptPasswordEncoder encoder;
 
-    public DoctorController(UserRepository userRepo, PatientProfileRepository patientRepo,
-                            PatientRecordRepository recordRepo, DoctorProfileRepository doctorRepo,
+    public DoctorController(UserRepository userRepo,
+                            PatientProfileRepository patientRepo,
+                            PatientRecordRepository recordRepo,
+                            DoctorProfileRepository doctorRepo,
                             BCryptPasswordEncoder encoder) {
         this.userRepo = userRepo;
         this.patientRepo = patientRepo;
@@ -45,27 +45,32 @@ public class DoctorController {
         this.encoder = encoder;
     }
 
-    // Create Patient + Profile
+    // ===============================
+    // CREATE PATIENT (DoctorProfile.id)
+    // ===============================
     @PostMapping("/create-patient")
-    public String createPatient(@RequestParam String email,
-                                @RequestParam String password,
-                                @RequestParam String fullName,
-                                @RequestParam String gender,
-                                @RequestParam String phone,
-                                @RequestParam String address,
-                                @RequestParam Long doctorId) {
+    public String createPatient(
+            @RequestParam String email,
+            @RequestParam String password,
+            @RequestParam String fullName,
+            @RequestParam String gender,
+            @RequestParam String phone,
+            @RequestParam String address,
+            @RequestParam Long doctorId,
+            @RequestParam String dob,
+            @RequestParam String valveType
+    ) {
 
-        Optional<DoctorProfile> doctorOpt = doctorRepo.findById(doctorId);
-        if(doctorOpt.isEmpty()) return "Invalid doctor ID";
+        DoctorProfile doctor = doctorRepo.findByUserId(doctorId)
+                .orElseThrow(() -> new RuntimeException("Invalid doctor ID"));
 
-        if(userRepo.findByEmail(email).isPresent()) return "Patient already exists";
+        if (userRepo.findByEmail(email).isPresent())
+            return "Patient already exists";
 
         AppUser patientUser = new AppUser();
         patientUser.setEmail(email);
         patientUser.setPassword(encoder.encode(password));
         patientUser.setRole(Role.PATIENT);
-        patientUser.setDoctor(doctorOpt.get().getUser());
-
         userRepo.save(patientUser);
 
         PatientProfile profile = new PatientProfile();
@@ -74,49 +79,65 @@ public class DoctorController {
         profile.setPhoneNumber(phone);
         profile.setAddress(address);
         profile.setUser(patientUser);
+        profile.setDoctor(doctor);
+        profile.setDob(dob);
+        profile.setValveType(valveType);
 
         patientRepo.save(profile);
 
         return "Patient created: " + fullName;
     }
 
-    // Add Patient Record
+    // ===============================
+    // ADD PATIENT RECORD
+    // ===============================
     @PostMapping("/add-record")
     public String addPatientRecord(@RequestParam Long patientId,
                                    @RequestParam Long doctorId,
-                                   @RequestParam String diagnosis,
-                                   @RequestParam String treatment,
+                                   @RequestParam String inr,
+                                   @RequestParam String dose,
                                    @RequestParam String notes) {
 
-        Optional<PatientProfile> patientOpt = patientRepo.findById(patientId);
-        Optional<DoctorProfile> doctorOpt = doctorRepo.findById(doctorId);
+        PatientProfile patient = patientRepo.findById(patientId)
+                .orElseThrow(() -> new RuntimeException("Invalid patient ID"));
 
-        if(patientOpt.isEmpty() || doctorOpt.isEmpty()) return "Invalid IDs";
+        DoctorProfile doctor = doctorRepo.findByUserId(doctorId)
+                .orElseThrow(() -> new RuntimeException("Invalid doctor ID"));
 
         PatientRecord record = new PatientRecord();
-        record.setPatient(patientOpt.get());
-        record.setDoctorProfile(doctorOpt.get());
-        record.setDiagnosis(diagnosis);
-        record.setTreatment(treatment);
+        record.setPatient(patient);
+        record.setDoctorProfile(doctor);
+        record.setInr(inr);
+        record.setDose(dose);
         record.setNotes(notes);
         record.setRecordDate(LocalDate.now());
 
         recordRepo.save(record);
 
-        return "Record added for patient: ";
+        return "Record added successfully";
     }
 
+    // ===============================
+    // LIST PATIENTS BY DOCTOR
+    // ===============================
     @GetMapping("/patients/{doctorId}")
     public List<PatientProfile> listPatients(@PathVariable Long doctorId) {
-        Optional<DoctorProfile> doctorOpt = doctorRepo.findById(doctorId);
-        if(doctorOpt.isEmpty()) return List.of();
-        return patientRepo.findByDoctor(doctorOpt.get());
+
+        DoctorProfile doc = doctorRepo.findByUserId(doctorId)
+                .orElseThrow(() -> new RuntimeException("Doctor not found"));
+
+        return patientRepo.findByDoctor_Id(doc.getId());
     }
 
+    // ===============================
+    // LIST RECORDS BY PATIENT
+    // ===============================
     @GetMapping("/records/{patientId}")
     public List<PatientRecord> listRecords(@PathVariable Long patientId) {
-        Optional<PatientProfile> patientOpt = patientRepo.findById(patientId);
-        if(patientOpt.isEmpty()) return List.of();
-        return recordRepo.findByPatient(patientOpt.get());
+
+        PatientProfile patient = patientRepo.findById(patientId)
+                .orElseThrow(() -> new RuntimeException("Patient not found"));
+
+        return recordRepo.findByPatient(patient);
     }
 }

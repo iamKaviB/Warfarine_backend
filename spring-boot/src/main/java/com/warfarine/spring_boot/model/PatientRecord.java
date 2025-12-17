@@ -2,7 +2,12 @@ package com.warfarine.spring_boot.model;
 
 import java.time.LocalDate;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import lombok.Data;
 
 @Entity
@@ -21,8 +26,8 @@ public class PatientRecord {
     @JoinColumn(name = "patient_id")
     private PatientProfile patient;
 
-    private String diagnosis;
-    private String treatment;
+    private String inr;
+    private String dose;
     private LocalDate recordDate;
 
     // optional fields for future extensions

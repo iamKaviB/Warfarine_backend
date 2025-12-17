@@ -68,6 +68,7 @@ public class AuthController {
         // Success
         response.setMsg("Login successful");
         response.setUserId(user.getId());
+        response.setRole(user.getRole().toString());
     
         return ResponseEntity.ok(response);
     }

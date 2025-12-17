@@ -7,4 +7,5 @@ public class LoginResponse {
     private Long userId;
     private String msg;
     private String username;
+    private String role;
 }
